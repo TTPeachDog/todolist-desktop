@@ -19,9 +19,14 @@
 
 ![新建任务](preview/05-apple-dialog-light.png)
 
+子待办：折叠态显示「箭头 + 环形进度」，展开后按截止时间列出（每屏 3 条）：
+
+![子待办展开](preview/11-subtasks-expanded.png)
+
 ## 功能
 
 - **任务管理**：创建 / 编辑 / 删除（删除后 5 秒可撤销）、三态（待办 / 进行中 / 已完成）
+- **子待办**：父任务可挂轻量子任务（标题 / 完成 / 截止时间），不进主列表；卡片右侧「箭头 + 环形进度」，展开首屏 3 条、「还有 N 条」每次再加载 3 条，按截止时间排序、已完成沉底；父任务完成会连带完成子任务，删除父任务会连带删除（可撤销）
 - **按日期分组**：逾期 / 今天 / 以后 / 无日期 / 已完成，每组带数量
 - **分类**：单个分类 + 颜色，可增删改；卡片左侧色点、顶部按分类筛选
 - **搜索与筛选**：标题 + 备注模糊搜索，一键隐藏已完成
@@ -36,7 +41,9 @@
 
 ## 直接运行
 
-`release/TodoList.exe` —— 需要 Windows 11 或 Windows 10 21H2+（系统自带 WebView2 运行时）。
+从 [Releases](https://github.com/TTPeachDog/todolist-desktop/releases/latest) 下载最新版（`TodoList-vX.Y.Z-win64.zip` 里已含 exe 与 dll），或直接用仓库里的 `release/TodoList.exe`。
+
+需要 Windows 11 或 Windows 10 21H2+（系统自带 WebView2 运行时）。
 
 > `WebView2Loader.dll` 必须和 exe 放在同一目录。首次运行会在旁边生成 `TodoList.data.json`（任务数据）和 `TodoList.WebView2/`（浏览器缓存，可删）。
 
@@ -78,14 +85,14 @@ GNU 工具链无法静态链接 WebView2 官方提供的 MSVC 编译版 loader�
 │  │  ├─ time.ts             # 本地时间、逾期判断、友好时间文案
 │  │  ├─ types.ts            # 数据结构
 │  │  ├─ styles.css          # 设计令牌 + 深浅色 + 全部样式
-│  │  └─ components/         # 卡片、弹窗、设置、Toast、图标
+│  │  └─ components/         # 卡片、子待办行、进度环、弹窗、设置、Toast、图标
 │  └─ src-tauri/             # 后端（Rust）
 │     ├─ src/main.rs         # 命令注册、建窗口、几何持久化、关窗进托盘、贴边收起/展开
 │     ├─ src/reminder.rs     # 20s 轮询：提前量提醒 + 每日汇总 + 角标刷新
 │     ├─ src/taskbar.rs      # 收起时隐藏任务栏按钮（WS_EX_TOOLWINDOW）
-│     ├─ src/tray.rs         # 托盘菜单、左键唤起、点阵数字角标
+│     ├─ src/tray.rs         # 托盘菜单、左键唤起、点阵数字角标（0.25w 圆、>9 显示 9+）
 │     ├─ src/persist.rs      # 路径选择（exe 旁 → AppData 回退）+ 写入
-│     ├─ src/model.rs        # 数据模型与 JSON 兼容
+│     ├─ src/model.rs        # 数据模型与 JSON 兼容（含 parentId）
 │     └─ src/state.rs        # 共享状态
 ├─ release/                  # 可直接运行的产物
 ├─ tools/                    # 图标生成、静态预览服务器、演示数据
@@ -97,19 +104,29 @@ GNU 工具链无法静态链接 WebView2 官方提供的 MSVC 编译版 loader�
 ```jsonc
 {
   "version": 1,
-  "tasks": [{
-    "id": "t_xxx",
-    "title": "整理季度复盘文档",
-    "note": "把 Q4 数据补进模板",
-    "status": "doing",                  // todo | doing | done
-    "categoryId": "c1",
-    "dueAt": "2026-12-14T18:30",        // 本地时间，无时区
-    "remindBefore": 30,                 // 提前 30 分钟；0 = 准点
-    "order": 0,                         // 越小越靠上
-    "createdAt": "…",
-    "updatedAt": "…",
-    "remindedAt": "2026-12-14T18:30"    // 已提醒标记，防止重复弹
-  }],
+  "tasks": [
+    {
+      "id": "t_xxx",
+      "title": "整理季度复盘文档",
+      "note": "把 Q4 数据补进模板",
+      "status": "doing",                  // todo | doing | done
+      "categoryId": "c1",
+      "dueAt": "2026-12-14T18:30",        // 本地时间，无时区
+      "remindBefore": 30,                 // 提前 30 分钟；0 = 准点
+      "order": 0,                         // 越小越靠上
+      "createdAt": "…",
+      "updatedAt": "…",
+      "remindedAt": "2026-12-14T18:30",   // 已提醒标记，防止重复弹
+      "parentId": null                    // 顶级任务；子待办填父任务 id
+    },
+    {
+      "id": "s_xxx",                      // 子待办：不出现在主列表
+      "title": "导出 Q4 原始数据",
+      "status": "done",
+      "dueAt": "2026-12-14T09:00",
+      "parentId": "t_xxx"
+    }
+  ],
   "categories": [{ "id": "c1", "name": "工作", "color": "#007aff" }],
   "settings": {
     "defaultRemindBefore": 10,
@@ -126,5 +143,32 @@ GNU 工具链无法静态链接 WebView2 官方提供的 MSVC 编译版 loader�
 ## 已知限制
 
 - 依赖系统 WebView2 运行时（Win11 / Win10 21H2+ 自带）。
-- 未做重复任务、子任务、云同步——当前是纯本地单机。
+- 子待办只支持一级（子待办不能再建子待办）；未做重复任务、云同步——当前是纯本地单机。
 - 分组由截止日期推导，拖拽任务到别的日期组后仍会回到它所属的组。
+
+## 版本与发布
+
+发布页：<https://github.com/TTPeachDog/todolist-desktop/releases>
+
+### v1.1.0（最新）
+
+**新增子待办**
+
+- 父任务可挂轻量子待办（标题 / 完成状态 / 截止时间），**子待办不出现在主列表**
+- 父卡片右侧常显「箭头 + 环形进度」，悬停看 `1/5`，全部完成变绿；没有子任务时悬停出现「+」入口
+- 展开首屏 3 条，下方「还有 N 条」每次再加载 3 条
+- 排序：截止时间升序 → 无日期最后 → 已完成沉底
+- 子项行内操作：勾选完成、双击改名、点击修改截止时间、删除（5 秒撤销）
+- 两个创建入口：展开区内联输入（截止时间继承父任务）+ 编辑弹窗里的子任务区
+- 父任务完成 → 子任务全部完成（单向，取消父不回滚）；删除父任务连带删子任务，撤销一并恢复
+- 底部统计与托盘角标都包含子待办；提醒文案为「父任务名 · 子任务名」
+- 搜索命中子待办时，显示父任务并自动展开、高亮命中项
+
+**其他**
+
+- 托盘角标缩小到 0.25w，超过 9 显示 `9+`
+- Apple 风格界面：居中标题、按日期分组、系统蓝强调色、蓝色图标
+
+### v1.0.0
+
+首个版本：卡片列表、日期分组、贴边隐藏、提醒、托盘常驻、本地 JSON 存储。
