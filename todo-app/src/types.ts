@@ -20,6 +20,8 @@ export interface Task {
   createdAt: string
   updatedAt: string
   remindedAt: string | null
+  /** 父任务 id；null 表示顶级任务，非 null 表示这是一条子待办 */
+  parentId: string | null
 }
 
 export interface WindowRect {

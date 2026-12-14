@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <title>TodoList 视觉预览 · Apple</title>
+    <title>TodoList 视觉预览 · 子待办</title>
     <style>
       html, body {
         margin: 0;
@@ -39,19 +39,52 @@
     </div>
     <script>
       const KEY = 'todolist.mock.v2'
-      if (!localStorage.getItem(KEY)) {
+      localStorage.removeItem(KEY)
+      {
         const pad = (n) => String(n).padStart(2, '0')
         const fmt = (d) =>
           `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
         const now = new Date()
-        const at = (h, m) => { const d = new Date(now); d.setHours(h, m, 0, 0); return d }
-        const day = (o) => { const d = new Date(now); d.setDate(d.getDate() + o); return d }
+        const at = (h, m, dayOffset = 0) => {
+          const d = new Date(now)
+          d.setDate(d.getDate() + dayOffset)
+          d.setHours(h, m, 0, 0)
+          return d
+        }
         const iso = (d) => d.toISOString()
         const mk = (i, title, note, status, cat, due, remind) => ({
           id: 'demo' + i, title, note, status, categoryId: cat,
           dueAt: due ? fmt(due) : null, remindBefore: remind ?? 10, order: i,
-          createdAt: iso(now), updatedAt: iso(now), remindedAt: null,
+          createdAt: iso(now), updatedAt: iso(now), remindedAt: null, parentId: null,
         })
+        let seq = 0
+        const sub = (parentId, title, status, due) => {
+          seq += 1
+          return {
+            id: 'sub' + seq, title, note: '', status, categoryId: 'c1',
+            dueAt: due ? fmt(due) : null, remindBefore: 10, order: seq,
+            createdAt: iso(now), updatedAt: iso(now), remindedAt: null, parentId,
+          }
+        }
+        const tasks = [
+          mk(0, '整理季度复盘文档', '把 Q4 的数据补进模板，重点写失败项目的原因', 'doing', 'c1', at(18, 30), 30),
+          mk(1, '给妈妈打电话', '', 'todo', 'c2', at(21, 0), 10),
+          mk(2, '看完《重构》第 6 章', '记下 3 个可以落地的重构手法', 'todo', 'c3', at(10, 30, 1), 10),
+          mk(3, '交房租', '', 'todo', 'c2', at(10, 30, -1), 0),
+          mk(4, '整理书桌和线材', '', 'done', 'c2', null, 10),
+          mk(5, '预约牙医复诊', '上次说要三个月后复查', 'todo', 'c2', at(15, 0, 3), 60),
+        ]
+        tasks.push(
+          sub('demo0', '导出 Q4 原始数据', 'done', at(9, 0)),
+          sub('demo0', '补写失败项目的原因', 'todo', at(15, 0)),
+          sub('demo0', '和设计对一遍图表配色', 'todo', at(19, 0)),
+          sub('demo0', '发给组长预审', 'todo', at(20, 0)),
+          sub('demo0', '定稿并归档', 'todo', at(21, 0)),
+          sub('demo3', '确认本季度水电费', 'todo', at(9, 0, -1)),
+          sub('demo3', '转账给房东', 'todo', at(10, 0, -1)),
+          sub('demo2', '读完第 5 节', 'done', at(10, 0, 1)),
+          sub('demo2', '记下 3 个重构手法', 'todo', at(11, 0, 1)),
+        )
         localStorage.setItem(KEY, JSON.stringify({
           version: 1,
           categories: [
@@ -63,14 +96,7 @@
             defaultRemindBefore: 10, digestEnabled: true, digestTime: '09:00',
             hideCompleted: false, autoHideEdge: true, window: null, digestLast: null,
           },
-          tasks: [
-            mk(0, '整理季度复盘文档', '把 Q4 的数据补进模板，重点写失败项目的原因', 'doing', 'c1', at(18, 30), 30),
-            mk(1, '给妈妈打电话', '', 'todo', 'c2', at(21, 0), 10),
-            mk(2, '看完《重构》第 6 章', '记下 3 个可以落地的重构手法', 'todo', 'c3', day(1), 10),
-            mk(3, '交房租', '', 'todo', 'c2', day(-1), 0),
-            mk(4, '整理书桌和线材', '', 'done', 'c2', null, 10),
-            mk(5, '预约牙医复诊', '上次说要三个月后复查', 'todo', 'c2', day(3), 60),
-          ],
+          tasks,
         }))
       }
     </script>

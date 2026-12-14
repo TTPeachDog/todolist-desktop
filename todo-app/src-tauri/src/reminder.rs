@@ -25,6 +25,13 @@ fn tick(app: &AppHandle) {
             return;
         };
 
+        // 先拍一份 id → 标题，供子待办提醒时查出父任务名
+        let titles: std::collections::HashMap<String, String> = data
+            .tasks
+            .iter()
+            .map(|t| (t.id.clone(), t.title.clone()))
+            .collect();
+
         for t in data.tasks.iter_mut() {
             if t.status == "done" {
                 continue;
@@ -39,9 +46,18 @@ fn tick(app: &AppHandle) {
             if now >= fire_at && t.reminded_at.as_deref() != Some(due_str.as_str()) {
                 t.reminded_at = Some(due_str.clone());
                 changed = true;
+                let label = match t
+                    .parent_id
+                    .as_ref()
+                    .and_then(|pid| titles.get(pid))
+                    .filter(|p| !p.is_empty())
+                {
+                    Some(parent) => format!("{parent} · {}", t.title),
+                    None => t.title.clone(),
+                };
                 fired.push((
                     "任务提醒".to_string(),
-                    format!("{}（{} 到期）", t.title, due_str.replace('T', " ")),
+                    format!("{}（{} 到期）", label, due_str.replace('T', " ")),
                 ));
             }
         }

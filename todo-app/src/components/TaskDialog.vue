@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import {
+  addSubtask,
   addTask,
+  childrenOf,
   closeEditor,
+  removeSubtask,
   removeTask,
   state,
   taskById,
   toast,
+  updateSubtask,
   updateTask,
 } from '../store'
 import type { Status } from '../types'
@@ -24,10 +28,69 @@ const form = reactive({
 
 const editing = computed(() => !!state.editorTaskId)
 
+interface SubDraft {
+  key: string
+  id: string | null
+  title: string
+  dueAt: string
+  done: boolean
+}
+
+const subDrafts = ref<SubDraft[]>([])
+const removedSubIds = ref<string[]>([])
+const newSubTitle = ref('')
+let draftSeq = 0
+
+function nextKey(): string {
+  draftSeq += 1
+  return `d${draftSeq}`
+}
+
+function addDraft(): void {
+  const title = newSubTitle.value.trim()
+  if (!title) return
+  subDrafts.value.push({
+    key: nextKey(),
+    id: null,
+    title,
+    dueAt: form.dueAt || '',
+    done: false,
+  })
+  newSubTitle.value = ''
+}
+
+function removeDraft(i: number): void {
+  const [removed] = subDrafts.value.splice(i, 1)
+  if (removed?.id) removedSubIds.value.push(removed.id)
+}
+
+/** 保存父任务后，把弹窗里的子任务草稿同步进数据 */
+function syncSubtasks(parentId: string): void {
+  for (const id of removedSubIds.value) removeSubtask(id, true)
+  removedSubIds.value = []
+  for (const d of subDrafts.value) {
+    const title = d.title.trim()
+    if (!title) continue
+    if (d.id) {
+      updateSubtask(d.id, {
+        title,
+        dueAt: d.dueAt || null,
+        status: d.done ? 'done' : 'todo',
+      })
+    } else {
+      const created = addSubtask(parentId, title, d.dueAt || null)
+      if (created && d.done) updateSubtask(created.id, { status: 'done' })
+    }
+  }
+  subDrafts.value = []
+}
+
 watch(
   () => state.editorOpen,
   (open) => {
     if (!open) return
+    removedSubIds.value = []
+    newSubTitle.value = ''
     const t = taskById(state.editorTaskId)
     if (t) {
       form.title = t.title
@@ -36,6 +99,13 @@ watch(
       form.remindBefore = t.remindBefore
       form.categoryId = t.categoryId
       form.status = t.status
+      subDrafts.value = childrenOf(t.id).map((c) => ({
+        key: nextKey(),
+        id: c.id,
+        title: c.title,
+        dueAt: c.dueAt ?? '',
+        done: c.status === 'done',
+      }))
     } else {
       form.title = ''
       form.note = ''
@@ -46,6 +116,7 @@ watch(
           ? state.filterCategory
           : state.categories[0]?.id ?? null
       form.status = 'todo'
+      subDrafts.value = []
     }
   },
 )
@@ -77,8 +148,10 @@ function save(): void {
   }
   if (editing.value && state.editorTaskId) {
     updateTask(state.editorTaskId, payload)
+    syncSubtasks(state.editorTaskId)
   } else {
-    addTask(payload)
+    const created = addTask(payload)
+    syncSubtasks(created.id)
   }
   closeEditor()
 }
@@ -188,6 +261,38 @@ const statusOptions: { value: Status; label: string }[] = [
             >
               {{ s.label }}
             </button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="field-label">
+            子任务
+            <span v-if="subDrafts.length" class="sub-count">{{ subDrafts.length }}</span>
+          </span>
+          <div class="dialog-subs">
+            <div v-for="(d, i) in subDrafts" :key="d.key" class="dialog-sub">
+              <button
+                class="sub-check"
+                :class="{ on: d.done }"
+                :aria-pressed="d.done"
+                title="切换完成"
+                @click="d.done = !d.done"
+              >
+                <Icon v-if="d.done" name="check" :size="9" :stroke="3.4" />
+              </button>
+              <input v-model="d.title" class="input slim" maxlength="200" placeholder="子任务" />
+              <input v-model="d.dueAt" type="datetime-local" class="input slim slim-due" />
+              <button class="iconbtn sm danger" title="移除" @click="removeDraft(i)">
+                <Icon name="x" :size="12" />
+              </button>
+            </div>
+            <input
+              v-model="newSubTitle"
+              class="input slim"
+              placeholder="添加子任务，回车"
+              maxlength="200"
+              @keydown.enter.prevent="addDraft"
+            />
           </div>
         </div>
       </div>

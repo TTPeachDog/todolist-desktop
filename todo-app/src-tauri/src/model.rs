@@ -41,6 +41,9 @@ pub struct Task {
     pub updated_at: String,
     #[serde(default)]
     pub reminded_at: Option<String>,
+    /// 父任务 id；None 表示顶级任务，Some 表示这是一条子待办
+    #[serde(default)]
+    pub parent_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

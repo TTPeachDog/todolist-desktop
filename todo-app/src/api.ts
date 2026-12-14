@@ -51,6 +51,7 @@ export function normalize(raw: Partial<AppData> | null): AppData {
     createdAt: t.createdAt ?? now,
     updatedAt: t.updatedAt ?? now,
     remindedAt: t.remindedAt ?? null,
+    parentId: t.parentId ?? null,
   }))
   return data
 }
