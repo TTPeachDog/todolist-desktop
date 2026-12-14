@@ -77,6 +77,15 @@ const DIGITS: [[u8; 5]; 10] = [
     [0b111, 0b101, 0b111, 0b001, 0b111],
 ];
 
+/// 3×5 点阵的加号，用于 “9+”
+const PLUS: [u8; 5] = [0b000, 0b010, 0b111, 0b010, 0b000];
+
+fn glyph(ch: char) -> [u8; 5] {
+    ch.to_digit(10)
+        .map(|d| DIGITS[d as usize])
+        .unwrap_or(PLUS)
+}
+
 pub fn update_badge(app: &AppHandle, count: usize) {
     let Some(tray) = app.tray_by_id(TRAY_ID) else {
         return;
@@ -112,7 +121,8 @@ fn put(px: &mut [u8], w: usize, h: usize, x: i32, y: i32, c: [u8; 4]) {
 }
 
 fn draw_badge(px: &mut [u8], w: usize, h: usize, count: usize) {
-    let r = (w as f32 * 0.34).max(5.0);
+    // 角标只占图标右下角约一半直径，避免糊住整个图标（方案 B）
+    let r = (w as f32 * 0.25).max(4.0);
     let cx = w as f32 - r - 1.0;
     let cy = h as f32 - r - 1.0;
     let red = [239u8, 68, 68, 255];
@@ -132,18 +142,14 @@ fn draw_badge(px: &mut [u8], w: usize, h: usize, count: usize) {
         y += 1;
     }
 
-    let text = if count > 99 {
-        "99".to_string()
+    // 超过 9 显示 9+，两位数在 16px 圆里放不下
+    let text = if count > 9 {
+        "9+".to_string()
     } else {
         count.to_string()
     };
-    let scale = if r >= 9.0 {
-        2
-    } else if r >= 6.0 {
-        1
-    } else {
-        1
-    };
+    // 单倍点阵（3×5），字号比原来小一半
+    let scale: i32 = 1;
     let glyph_w = 3 * scale;
     let gap = scale;
     let total = text.chars().count() as i32 * glyph_w + (text.chars().count() as i32 - 1) * gap;
@@ -151,8 +157,7 @@ fn draw_badge(px: &mut [u8], w: usize, h: usize, count: usize) {
     let start_y = cy.round() as i32 - (5 * scale) / 2;
 
     for (idx, ch) in text.chars().enumerate() {
-        let d = ch.to_digit(10).unwrap_or(0) as usize;
-        let rows = DIGITS[d];
+        let rows = glyph(ch);
         let ox = start_x + idx as i32 * (glyph_w + gap);
         for (ry, row) in rows.iter().enumerate() {
             for rx in 0..3i32 {

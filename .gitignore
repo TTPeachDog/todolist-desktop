@@ -3,9 +3,8 @@ dist/
 target/
 gen/
 
-# 运行时生成
-release/TodoList.data.json
-release/TodoList.WebView2/
+# 构建产物与运行时生成：一律不入库，只提交源码
+release/
 TodoList.data.json
 TodoList.WebView2/
 
