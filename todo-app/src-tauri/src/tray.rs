@@ -1,0 +1,176 @@
+use tauri::image::Image;
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager};
+
+const TRAY_ID: &str = "main";
+
+pub fn build(app: &AppHandle) -> tauri::Result<()> {
+    let show = MenuItem::with_id(app, "show", "显示窗口", true, None::<&str>)?;
+    let new_task = MenuItem::with_id(app, "new", "新建任务", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
+    let menu = Menu::with_items(
+        app,
+        &[
+            &show,
+            &new_task,
+            &PredefinedMenuItem::separator(app)?,
+            &quit,
+        ],
+    )?;
+
+    let icon = app
+        .default_window_icon()
+        .cloned()
+        .unwrap_or_else(|| Image::new_owned(vec![0, 0, 0, 0], 1, 1));
+
+    TrayIconBuilder::with_id(TRAY_ID)
+        .icon(icon)
+        .tooltip("待办清单")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "show" => show_window(app),
+            "new" => {
+                show_window(app);
+                let _ = app.emit("new-task", ());
+            }
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                show_window(tray.app_handle());
+            }
+        })
+        .build(app)?;
+
+    Ok(())
+}
+
+pub fn show_window(app: &AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.show();
+        let _ = win.unminimize();
+        // 若窗口正处于贴边收起状态，先把尺寸还原成完整窗口
+        crate::force_expand(app);
+        let _ = win.set_focus();
+    }
+}
+
+/// 3x5 点阵数字，用来在托盘图标右下角画角标
+const DIGITS: [[u8; 5]; 10] = [
+    [0b111, 0b101, 0b101, 0b101, 0b111],
+    [0b010, 0b110, 0b010, 0b010, 0b111],
+    [0b111, 0b001, 0b111, 0b100, 0b111],
+    [0b111, 0b001, 0b111, 0b001, 0b111],
+    [0b101, 0b101, 0b111, 0b001, 0b001],
+    [0b111, 0b100, 0b111, 0b001, 0b111],
+    [0b111, 0b100, 0b111, 0b101, 0b111],
+    [0b111, 0b001, 0b010, 0b010, 0b010],
+    [0b111, 0b101, 0b111, 0b101, 0b111],
+    [0b111, 0b101, 0b111, 0b001, 0b111],
+];
+
+pub fn update_badge(app: &AppHandle, count: usize) {
+    let Some(tray) = app.tray_by_id(TRAY_ID) else {
+        return;
+    };
+    let Some(base) = app.default_window_icon() else {
+        return;
+    };
+    let (w, h) = (base.width() as usize, base.height() as usize);
+    if w == 0 || h == 0 {
+        return;
+    }
+    let mut rgba = base.rgba().to_vec();
+    if count > 0 {
+        draw_badge(&mut rgba, w, h, count);
+    }
+    let icon = Image::new_owned(rgba, w as u32, h as u32);
+    let _ = tray.set_icon(Some(icon));
+    let _ = tray.set_tooltip(Some(if count > 0 {
+        format!("待办清单 · 今日 {count} 项")
+    } else {
+        "待办清单".to_string()
+    }));
+}
+
+fn put(px: &mut [u8], w: usize, h: usize, x: i32, y: i32, c: [u8; 4]) {
+    if x < 0 || y < 0 || x >= w as i32 || y >= h as i32 {
+        return;
+    }
+    let i = (y as usize * w + x as usize) * 4;
+    if i + 3 < px.len() {
+        px[i..i + 4].copy_from_slice(&c);
+    }
+}
+
+fn draw_badge(px: &mut [u8], w: usize, h: usize, count: usize) {
+    let r = (w as f32 * 0.34).max(5.0);
+    let cx = w as f32 - r - 1.0;
+    let cy = h as f32 - r - 1.0;
+    let red = [239u8, 68, 68, 255];
+    let white = [255u8, 255, 255, 255];
+
+    let mut y = 0i32;
+    while y < h as i32 {
+        let mut x = 0i32;
+        while x < w as i32 {
+            let dx = x as f32 - cx;
+            let dy = y as f32 - cy;
+            if dx * dx + dy * dy <= r * r {
+                put(px, w, h, x, y, red);
+            }
+            x += 1;
+        }
+        y += 1;
+    }
+
+    let text = if count > 99 {
+        "99".to_string()
+    } else {
+        count.to_string()
+    };
+    let scale = if r >= 9.0 {
+        2
+    } else if r >= 6.0 {
+        1
+    } else {
+        1
+    };
+    let glyph_w = 3 * scale;
+    let gap = scale;
+    let total = text.chars().count() as i32 * glyph_w + (text.chars().count() as i32 - 1) * gap;
+    let start_x = cx.round() as i32 - total / 2;
+    let start_y = cy.round() as i32 - (5 * scale) / 2;
+
+    for (idx, ch) in text.chars().enumerate() {
+        let d = ch.to_digit(10).unwrap_or(0) as usize;
+        let rows = DIGITS[d];
+        let ox = start_x + idx as i32 * (glyph_w + gap);
+        for (ry, row) in rows.iter().enumerate() {
+            for rx in 0..3i32 {
+                if row & (0b100 >> rx) != 0 {
+                    for sy in 0..scale {
+                        for sx in 0..scale {
+                            put(
+                                px,
+                                w,
+                                h,
+                                ox + rx * scale + sx,
+                                start_y + ry as i32 * scale + sy,
+                                white,
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

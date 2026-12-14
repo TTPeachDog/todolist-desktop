@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>TodoList 视觉预览 · Apple</title>
+    <style>
+      html, body {
+        margin: 0;
+        height: 100%;
+        background: #111113;
+        font-family: 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
+        color: #8e8e93;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 26px;
+      }
+      .col { display: flex; flex-direction: column; gap: 8px; }
+      .cap { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; }
+      .frame {
+        width: 380px;
+        height: 720px;
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.07);
+        background: #fff;
+      }
+      iframe { width: 380px; height: 720px; border: 0; display: block; }
+    </style>
+  </head>
+  <body>
+    <div class="col">
+      <div class="cap">Light</div>
+      <div class="frame"><iframe src="./index.html?theme=light"></iframe></div>
+    </div>
+    <div class="col">
+      <div class="cap">Dark</div>
+      <div class="frame"><iframe src="./index.html?theme=dark"></iframe></div>
+    </div>
+    <script>
+      const KEY = 'todolist.mock.v2'
+      if (!localStorage.getItem(KEY)) {
+        const pad = (n) => String(n).padStart(2, '0')
+        const fmt = (d) =>
+          `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+        const now = new Date()
+        const at = (h, m) => { const d = new Date(now); d.setHours(h, m, 0, 0); return d }
+        const day = (o) => { const d = new Date(now); d.setDate(d.getDate() + o); return d }
+        const iso = (d) => d.toISOString()
+        const mk = (i, title, note, status, cat, due, remind) => ({
+          id: 'demo' + i, title, note, status, categoryId: cat,
+          dueAt: due ? fmt(due) : null, remindBefore: remind ?? 10, order: i,
+          createdAt: iso(now), updatedAt: iso(now), remindedAt: null,
+        })
+        localStorage.setItem(KEY, JSON.stringify({
+          version: 1,
+          categories: [
+            { id: 'c1', name: '工作', color: '#007aff' },
+            { id: 'c2', name: '生活', color: '#ff9500' },
+            { id: 'c3', name: '学习', color: '#af52de' },
+          ],
+          settings: {
+            defaultRemindBefore: 10, digestEnabled: true, digestTime: '09:00',
+            hideCompleted: false, autoHideEdge: true, window: null, digestLast: null,
+          },
+          tasks: [
+            mk(0, '整理季度复盘文档', '把 Q4 的数据补进模板，重点写失败项目的原因', 'doing', 'c1', at(18, 30), 30),
+            mk(1, '给妈妈打电话', '', 'todo', 'c2', at(21, 0), 10),
+            mk(2, '看完《重构》第 6 章', '记下 3 个可以落地的重构手法', 'todo', 'c3', day(1), 10),
+            mk(3, '交房租', '', 'todo', 'c2', day(-1), 0),
+            mk(4, '整理书桌和线材', '', 'done', 'c2', null, 10),
+            mk(5, '预约牙医复诊', '上次说要三个月后复查', 'todo', 'c2', day(3), 60),
+          ],
+        }))
+      }
+    </script>
+  </body>
+</html>

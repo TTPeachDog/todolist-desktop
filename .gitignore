@@ -1,0 +1,17 @@
+node_modules/
+dist/
+target/
+gen/
+
+# 运行时生成
+release/TodoList.data.json
+release/TodoList.WebView2/
+TodoList.data.json
+TodoList.WebView2/
+
+# 杂项
+*.log
+*.tmp
+*.json.bad
+.DS_Store
+Thumbs.db
