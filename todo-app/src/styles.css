@@ -487,8 +487,7 @@ button {
   position: relative;
   flex: none;
   display: flex;
-  align-items: flex-start;
-  gap: 9px;
+  flex-direction: column;
   padding: 10px 8px 10px 10px;
   margin-bottom: 7px;
   background: var(--card);
@@ -497,6 +496,13 @@ button {
   box-shadow: var(--shadow-card);
   transition: border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease,
     transform 0.12s ease;
+}
+
+.card-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
 }
 
 .card:hover {
@@ -1433,6 +1439,290 @@ body {
 .chip-btn:hover {
   background: var(--fill-strong);
   color: var(--text);
+}
+
+/* ============ 子待办 ============ */
+.card-actions {
+  align-items: center;
+}
+
+/* 折叠态：箭头 + 环形进度 */
+.sub-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 4px;
+  margin-top: 1px;
+  flex: none;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: background 0.16s var(--ease), color 0.16s var(--ease);
+}
+
+.sub-toggle:hover {
+  background: var(--fill);
+  color: var(--text);
+}
+
+.sub-chevron {
+  transition: transform 0.18s var(--ease);
+}
+
+.sub-toggle.open .sub-chevron {
+  transform: rotate(180deg);
+}
+
+.ring-track {
+  stroke: var(--fill-strong);
+}
+
+.ring-arc {
+  stroke: var(--accent);
+  transition: stroke-dasharray 0.2s var(--ease);
+}
+
+.ring-complete .ring-arc {
+  stroke: var(--ok);
+}
+
+/* 无子任务时，悬停才出现的「+」 */
+.add-sub {
+  opacity: 0;
+  transition: opacity 0.16s var(--ease);
+}
+
+.card:hover .add-sub,
+.card:focus-within .add-sub {
+  opacity: 1;
+}
+
+/* 展开区 */
+.subtasks {
+  margin-top: 6px;
+  padding-left: 28px;
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+
+.subtask-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 2px 2px 2px 0;
+  border-radius: 6px;
+}
+
+.subtask-row:hover {
+  background: var(--inset);
+}
+
+.subtask-row.matched {
+  background: var(--accent-soft);
+}
+
+.subtask-row.done .sub-title {
+  text-decoration: line-through;
+  opacity: 0.55;
+}
+
+.sub-check {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1.6px solid var(--border-strong);
+  background: transparent;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  padding: 0;
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease), background 0.15s var(--ease),
+    transform 0.12s var(--ease);
+}
+
+.sub-check:hover {
+  border-color: var(--accent);
+  transform: scale(1.08);
+}
+
+.sub-check.on {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+
+.sub-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.sub-title-input {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--accent-border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  outline: none;
+}
+
+.sub-due {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  color: var(--text-dim);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sub-due:hover {
+  background: var(--fill);
+  color: var(--text);
+}
+
+.sub-due.today {
+  color: var(--accent-ink);
+}
+
+.sub-due.overdue {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.sub-due-input {
+  flex: none;
+  width: 132px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 5px;
+  border: 1px solid var(--accent-border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 10.5px;
+}
+
+.sub-del {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-dim);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.14s var(--ease), background 0.14s var(--ease), color 0.14s var(--ease);
+}
+
+.subtask-row:hover .sub-del {
+  opacity: 1;
+}
+
+.sub-del:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.subtask-add-row {
+  margin-top: 4px;
+}
+
+.subtask-add {
+  width: 100%;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--text);
+  font-size: 11.5px;
+  outline: none;
+  transition: border-color 0.16s var(--ease), background 0.16s var(--ease);
+}
+
+.subtask-add::placeholder {
+  color: var(--text-dim);
+}
+
+.subtask-add:focus {
+  border-style: solid;
+  border-color: var(--accent-border);
+  background: var(--bg);
+}
+
+.more-btn {
+  width: 100%;
+  margin-top: 4px;
+  padding: 4px 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.more-btn:hover {
+  background: var(--fill);
+  color: var(--text);
+}
+
+/* 弹窗里的子任务管理区 */
+.dialog-subs {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dialog-sub {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.input.slim {
+  height: 27px;
+  font-size: 12px;
+  padding: 0 7px;
+}
+
+.input.slim-due {
+  width: 132px;
+  flex: none;
+}
+
+.sub-count {
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--fill);
+  color: var(--text-dim);
+  font-size: 10px;
+  font-weight: 500;
 }
 
 /* 标题栏：三列布局，让标题真正居中 */
