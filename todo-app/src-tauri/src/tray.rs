@@ -1,23 +1,57 @@
 use tauri::image::Image;
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager};
 
 const TRAY_ID: &str = "main";
 
-pub fn build(app: &AppHandle) -> tauri::Result<()> {
+/// 托盘菜单（每次重建，勾选状态从系统里的自启动注册项实时读取）
+fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let auto_enabled = crate::autostart::is_enabled();
     let show = MenuItem::with_id(app, "show", "显示窗口", true, None::<&str>)?;
     let new_task = MenuItem::with_id(app, "new", "新建任务", true, None::<&str>)?;
+    let autostart = CheckMenuItem::with_id(
+        app,
+        "autostart",
+        "开机自启动",
+        true,
+        auto_enabled,
+        None::<&str>,
+    )?;
     let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
-    let menu = Menu::with_items(
+    Menu::with_items(
         app,
         &[
             &show,
             &new_task,
+            &autostart,
             &PredefinedMenuItem::separator(app)?,
             &quit,
         ],
-    )?;
+    )
+}
+
+/// 自启动状态变化后刷新托盘的勾选状态
+pub fn refresh_menu(app: &AppHandle) {
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        if let Ok(menu) = tray_menu(app) {
+            let _ = tray.set_menu(Some(menu));
+        }
+    }
+}
+
+fn toggle_autostart(app: &AppHandle) {
+    let target = !crate::autostart::is_enabled();
+    if let Err(e) = crate::autostart::set_enabled(target) {
+        eprintln!("[autostart] toggle failed: {e}");
+    }
+    let now = crate::autostart::is_enabled();
+    refresh_menu(app);
+    let _ = app.emit("autostart-changed", now);
+}
+
+pub fn build(app: &AppHandle) -> tauri::Result<()> {
+    let menu = tray_menu(app)?;
 
     let icon = app
         .default_window_icon()
@@ -35,6 +69,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
                 show_window(app);
                 let _ = app.emit("new-task", ());
             }
+            "autostart" => toggle_autostart(app),
             "quit" => app.exit(0),
             _ => {}
         })

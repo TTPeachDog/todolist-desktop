@@ -4,6 +4,7 @@ import {
   addCategory,
   patchSettings,
   removeCategory,
+  setAutostart,
   state,
   updateCategory,
 } from '../store'
@@ -125,6 +126,20 @@ function add(): void {
             />
           </label>
           <p class="hint">鼠标移开窗口 0.8 秒后缩成 6px 竖条，鼠标碰回来自动展开。</p>
+        </section>
+
+        <section class="section">
+          <h4 class="section-title"><Icon name="power" :size="13" /> 启动</h4>
+          <label class="row-line">
+            <span>开机自启动</span>
+            <input
+              type="checkbox"
+              class="switch"
+              :checked="state.autostart"
+              @change="setAutostart(($event.target as HTMLInputElement).checked)"
+            />
+          </label>
+          <p class="hint">登录 Windows 后静默在托盘运行，不弹窗口；托盘菜单里也能开关。</p>
         </section>
 
         <section class="section">

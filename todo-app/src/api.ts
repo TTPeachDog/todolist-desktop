@@ -119,6 +119,28 @@ export async function quitApp(): Promise<void> {
   await invoke('quit_app')
 }
 
+const AUTOSTART_KEY = 'todolist.mock.autostart'
+
+export async function getAutostart(): Promise<boolean> {
+  if (isTauri) {
+    try {
+      return await invoke<boolean>('get_autostart')
+    } catch (e) {
+      console.error('get_autostart failed', e)
+      return false
+    }
+  }
+  return localStorage.getItem(AUTOSTART_KEY) === '1'
+}
+
+export async function setAutostart(enabled: boolean): Promise<boolean> {
+  if (isTauri) {
+    return invoke<boolean>('set_autostart', { enabled })
+  }
+  localStorage.setItem(AUTOSTART_KEY, enabled ? '1' : '0')
+  return enabled
+}
+
 export async function onEvent<T>(
   name: string,
   handler: (payload: T) => void,

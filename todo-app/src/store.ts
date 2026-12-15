@@ -34,6 +34,8 @@ export const state = reactive({
   expanded: {} as Record<string, number>,
   /** 当前搜索词（用于子待办命中高亮），空串表示无 */
   matchQuery: '',
+  /** 是否已开启开机自启动（来自系统注册项，由 Rust 侧读写） */
+  autostart: false,
 })
 
 export function uid(prefix = 'id'): string {
@@ -241,6 +243,15 @@ export async function init(): Promise<void> {
   await api.onEvent<{ title: string; body: string }>('reminder', (p) => {
     showBanner(p.title, p.body)
   })
+  await api.onEvent<boolean>('autostart-changed', (v) => {
+    state.autostart = !!v
+  })
+
+  try {
+    state.autostart = await api.getAutostart()
+  } catch (e) {
+    console.error('读取开机自启动状态失败', e)
+  }
 
   window.setInterval(() => {
     state.nowTick = Date.now()
@@ -494,6 +505,21 @@ export function removeCategory(id: string): void {
 export function patchSettings(patch: Partial<Settings>): void {
   Object.assign(state.settings, patch)
   scheduleSave()
+}
+
+/** 开关开机自启动；失败时回滚 UI 状态 */
+export async function setAutostart(enabled: boolean): Promise<void> {
+  const prev = state.autostart
+  state.autostart = enabled
+  try {
+    const now = await api.setAutostart(enabled)
+    state.autostart = now
+    toast(now ? '已开启开机自启动（静默到托盘）' : '已关闭开机自启动')
+  } catch (e) {
+    state.autostart = prev
+    console.error('设置开机自启动失败', e)
+    toast('设置开机自启动失败')
+  }
 }
 
 // ---------- 弹层 & 提示 ----------
