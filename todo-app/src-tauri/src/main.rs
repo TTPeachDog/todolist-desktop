@@ -6,6 +6,7 @@ mod reminder;
 mod state;
 mod taskbar;
 mod tray;
+mod autostart;
 
 use std::time::Duration;
 
@@ -135,6 +136,21 @@ fn minimize_window(app: AppHandle) {
 #[tauri::command]
 fn quit_app(app: AppHandle) {
     app.exit(0);
+}
+
+#[tauri::command]
+fn get_autostart(app: AppHandle) -> Result<bool, String> {
+    let _ = app;
+    Ok(autostart::is_enabled())
+}
+
+#[tauri::command]
+fn set_autostart(app: AppHandle, enabled: bool) -> Result<bool, String> {
+    let now = autostart::set_enabled(enabled)?;
+    eprintln!("[autostart] set {enabled} -> {now}");
+    tray::refresh_menu(&app);
+    let _ = app.emit("autostart-changed", now);
+    Ok(now)
 }
 
 /// WebView2 的用户数据目录：优先放 exe 旁边（真正绿色、可随目录整体搬走），不可写则用默认位置
@@ -395,18 +411,25 @@ fn main() {
             open_data_dir,
             hide_to_tray,
             minimize_window,
-            quit_app
+            quit_app,
+            get_autostart,
+            set_autostart
         ])
         .setup(|app| {
             let handle = app.handle().clone();
+            // 由「开机自启动」拉起时带 --autostart 参数：静默启动到托盘，不弹窗口
+            let launched_by_autostart = std::env::args().any(|a| a == "--autostart");
             match build_main_window(&handle) {
                 Ok(win) => {
                     eprintln!("[setup] window created");
                     restore_window(&handle, &win);
-                    if let Err(e) = win.show() {
+                    if launched_by_autostart {
+                        eprintln!("[setup] launched by autostart, stay hidden in tray");
+                    } else if let Err(e) = win.show() {
                         eprintln!("[setup] window.show failed: {e}");
+                    } else {
+                        eprintln!("[setup] window shown");
                     }
-                    eprintln!("[setup] window shown");
 
                     let win_for_events = win.clone();
                     let handle_for_events = handle.clone();
