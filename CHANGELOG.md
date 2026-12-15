@@ -15,7 +15,7 @@
 ### 其他
 
 - 版本号统一由 `todo-app/src-tauri/Cargo.toml` 提供，`tauri.conf.json` 不再重复填写。
-- 精简 README，移除版本与发布记录；新增本文件与发布规范 `RELEASING.md`。
+- 精简 README，移除版本与发布记录；新增 `CHANGELOG.md` 与发布规范 `RELEASING.md`。
 
 ## [1.1.0] - 2026-12-14
 
